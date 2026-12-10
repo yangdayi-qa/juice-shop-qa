@@ -1,0 +1,17 @@
+- title: 不存在的邮箱登录应返回 401
+  email: nonexistent_qa_999@juice-sh.op
+  password: WrongPassword123!
+  expected_status: 401
+  expected_msg: Invalid email or password
+
+- title: 空密码登录应返回 401
+  email: admin@juice-sh.op
+  password: ""
+  expected_status: 401
+  expected_msg: Invalid email or password
+
+- title: 邮箱和密码均为空应返回 401
+  email: ""
+  password: ""
+  expected_status: 401
+  expected_msg: Invalid email or password
