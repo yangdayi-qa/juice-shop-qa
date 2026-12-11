@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>juice-shop-qa · 测试执行与质量看板平台</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8;
+      --blue: #3b82f6; --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    h1 { font-size: 22px; font-weight: 700; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .btn {
+      background: var(--blue); color: #fff; border: none; border-radius: 8px;
+      padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 7px 14px; border-radius: 999px; font-size: 13px; cursor: pointer;
+      background: #0f172a; border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.active { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+    .main-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: rgba(59, 130, 246, 0.12); }
+    tbody tr.selected { background: rgba(59, 130, 246, 0.22); }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .passed { background: rgba(34, 197, 94, 0.18); color: var(--green); }
+    .failed { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+    .running { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+    pre {
+      background: #020617; color: #e2e8f0; border-radius: 8px; padding: 12px;
+      font-size: 12px; height: 420px; overflow: auto; white-space: pre-wrap;
+      word-break: break-word; margin-top: 10px; border: 1px solid var(--border);
+    }
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🧪 juice-shop-qa · 轻量级测试执行与质量看板平台</h1>
+        <div class="sub">FastAPI 异步调度 · Pytest 白名单安全防注入 · SQLite 历史落库 · 实时终端日志</div>
+      </div>
+      <a class="btn btn-outline" href="https://yangdayi-qa.github.io/juice-shop-qa/" target="_blank">
+        📊 打开公网 Allure 报告
+      </a>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="card"><div class="kpi-label">累计执行次数</div><div class="kpi-value" id="kpi-total">0</div></div>
+      <div class="card"><div class="kpi-label">最近通过用例</div><div class="kpi-value" style="color:var(--green)" id="kpi-passed">-</div></div>
+      <div class="card"><div class="kpi-label">追踪安全缺陷 (XFAIL)</div><div class="kpi-value" style="color:var(--amber)" id="kpi-xfailed">-</div></div>
+      <div class="card"><div class="kpi-label">最近执行耗时</div><div class="kpi-value" id="kpi-dur">-</div></div>
+    </div>
+
+    <div class="card controls">
+      <div class="pills" id="marker-pills">
+        <button class="pill active" data-marker="all">🚀 全量回归</button>
+        <button class="pill" data-marker="smoke">🔥 smoke 冒烟</button>
+        <button class="pill" data-marker="checkout">💳 checkout 下单</button>
+        <button class="pill" data-marker="pipeline">🔗 pipeline 链路</button>
+        <button class="pill" data-marker="security">🛡️ security 安全</button>
+        <button class="pill" data-marker="ui">🌐 ui 混合</button>
+      </div>
+      <button class="btn" id="run-btn" onclick="triggerRun()">▶ 一键触发执行</button>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:10px;">📋 历史构建记录（点击任意行查看日志）</div>
+        <table>
+          <thead>
+            <tr><th>#</th><th>标签</th><th>状态</th><th>通过/缺陷/失败</th><th>耗时</th><th>时间</th></tr>
+          </thead>
+          <tbody id="runs-body">
+            <tr><td colspan="6" style="color:var(--muted);text-align:center;">暂无记录，点击上方按钮发起首次执行</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:600;" id="log-title">🖥️ 实时执行日志</div>
+        <pre id="log-box">选择左侧一条构建记录，或点击「一键触发执行」查看实时输出...</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedMarker = "all";
+    let selectedRunId = null;
+    let pollTimer = null;
+
+    document.querySelectorAll(".pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedMarker = btn.dataset.marker;
+      });
+    });
+
+    async function loadRuns() {
+      const res = await fetch("/api/runs");
+      const data = await res.json();
+      const runs = data.runs || [];
+      document.getElementById("kpi-total").textContent = runs.length;
+      if (runs.length > 0) {
+        const latest = runs[0];
+        document.getElementById("kpi-passed").textContent = latest.passed;
+        document.getElementById("kpi-xfailed").textContent = latest.xfailed;
+        document.getElementById("kpi-dur").textContent = latest.status === "running" ? "运行中..." : `${latest.duration_sec}s`;
+      }
+
+      const tbody = document.getElementById("runs-body");
+      if (!runs.length) return;
+      tbody.innerHTML = runs.map(r => `
+        <tr class="${r.id === selectedRunId ? 'selected' : ''}" onclick="viewLog(${r.id})">
+          <td>#${r.id}</td>
+          <td><code>${r.marker}</code></td>
+          <td><span class="badge ${r.status}">${r.status.toUpperCase()}</span></td>
+          <td>${r.passed} / ${r.xfailed} / ${r.failed}</td>
+          <td>${r.duration_sec}s</td>
+          <td style="color:var(--muted)">${r.created_at.slice(5)}</td>
+        </tr>
+      `).join("");
+
+      const hasRunning = runs.some(r => r.status === "running");
+      if (selectedRunId) await viewLog(selectedRunId, false);
+      if (hasRunning && !pollTimer) {
+        pollTimer = setInterval(loadRuns, 1500);
+      } else if (!hasRunning && pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function viewLog(runId, highlight = true) {
+      selectedRunId = runId;
+      const res = await fetch(`/api/runs/${runId}`);
+      const r = await res.json();
+      document.getElementById("log-title").textContent = `🖥️ 构建 #${r.id}（${r.marker}）· ${r.status.toUpperCase()}`;
+      document.getElementById("log-box").textContent = r.log_output || (r.status === "running" ? "⏳ Pytest 正在后台执行，请稍候..." : "(无日志)");
+      if (highlight) loadRuns();
+    }
+
+    async function triggerRun() {
+      const btn = document.getElementById("run-btn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ marker: selectedMarker }),
+        });
+        const data = await res.json();
+        if (!res.ok) { alert(data.detail || "触发失败"); return; }
+        selectedRunId = data.run_id;
+        await loadRuns();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    loadRuns();
+  </script>
+</body>
+</html>

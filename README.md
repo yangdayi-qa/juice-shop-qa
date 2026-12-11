@@ -30,21 +30,27 @@
 - **Locust 混合场景性能压测与 SLA 自动门禁（详见 [`docs/perf_report.md`](docs/perf_report.md)）**：
   - `perf/locustfile.py` 按 **70% 读 : 20% 查 : 10% 写清理** 模型压测，集成 `@events.quitting` 自动 SLA 门禁（失败率 `<= 1%` 且 P95 `<= 500ms`）；
   - 30 并发 20s 实测 **`1,266 reqs / 0.00% 失败 / 63.46 RPS / P95 76ms`**，精准定界 SQLite 写锁导致的长尾抖动。
+- **轻量级 Web 测试执行与质量看板平台（`platform_app/`）**：
+  - 基于 **FastAPI + BackgroundTasks + SQLite + 单页暗黑控制台** 实现「框架 + 平台」双形态：网页端选标签一键触发 Pytest、实时轮询执行状态、SQLite 持久化构建历史与在线查看完整终端日志；
+  - 严守安全红线：`ALLOWED_MARKERS` 白名单 + `subprocess.run(list, shell=False)` 杜绝命令注入，配套 `testcases/test_platform_api.py`（FastAPI `TestClient` + `tmp_path` 隔离库自测拦截 `smoke; rm -rf /` 返 `400`）。
 - **容器化与云端 CI/CD 流水线**：
   - `Dockerfile` + `docker-compose.yml`（带 `healthcheck`）支持一条命令零环境依赖容器化跑测；
-  - `.github/workflows/ci.yml` 自动执行 `ruff check .` 静态门禁 → 拉起 Juice Shop → 无头 Chromium 并发跑全量 24 条用例 → 生成 **Actions Markdown 战报** → 拉取历史 `history/*.json` 发布公网 Allure 报告。
+  - `.github/workflows/ci.yml` 自动执行 `ruff check .` 静态门禁 → 拉起 Juice Shop → 无头 Chromium 并发跑全量 27 条用例 → 生成 **Actions Markdown 战报** → 拉取历史 `history/*.json` 发布公网 Allure 报告。
 
 ## 快速运行
 ```bash
-# 方式 1：本地虚拟环境运行
+# 方式 1：本地虚拟环境运行全量测试
 docker run -d --name juice-shop -p 3000:3000 bkimminich/juice-shop
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && playwright install chromium
 ruff check . && pytest -n 4 -rx
 
-# 方式 2：Docker Compose 一键全容器化跑测（零本机 Python 环境依赖）
+# 方式 2：启动 Web 测试执行与质量看板平台（浏览器访问 http://127.0.0.1:8008）
+uvicorn platform_app.main:app --port 8008
+
+# 方式 3：Docker Compose 一键全容器化跑测（零本机 Python 环境依赖）
 docker compose up --build --abort-on-container-exit
 ```
 
 ## 实测结果
-- 全量 **24 条用例**（API + 契约 + 支付闭环 + YAML 链路 + OWASP Top 10 安全 + Playwright UI + Mock 单测）4 进程并发 **`4.46s`** 完成：**`16 passed, 8 xfailed`**，`ruff check .` 零报错。
+- 全量 **27 条用例**（API + 契约 + 支付闭环 + YAML 链路 + OWASP Top 10 安全 + Playwright UI + Mock 单测 + FastAPI 平台自测）4 进程并发 **`3.77s`** 完成：**`19 passed, 8 xfailed`**，`ruff check .` 零报错。
