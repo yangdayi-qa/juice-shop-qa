@@ -1,4 +1,5 @@
 import logging
+
 from utils.config_loader import PROJECT_ROOT
 
 LOG_DIR = PROJECT_ROOT / "logs"

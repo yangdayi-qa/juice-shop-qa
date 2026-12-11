@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Code quality gate (Ruff lint)
+        run: ruff check .
+
       - name: Wait for Juice Shop service ready
         run: |
           for i in $(seq 1 30); do
@@ -51,12 +54,21 @@ jobs:
           echo "Juice Shop did not start in time"
           exit 1
 
-      - name: Run Pytest suite & collect Allure results
+      - name: Run Pytest suite in parallel & collect Allure results
         id: pytest
         run: |
           set +e
-          pytest -rx --alluredir=allure-results
+          pytest -n auto -rx --alluredir=allure-results
           echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Pull previous Allure history for Trend chart
+        if: always()
+        run: |
+          mkdir -p allure-results/history
+          PAGES_URL="https://yangdayi-qa.github.io/juice-shop-qa/history"
+          for f in categories-trend.json duration-trend.json history-trend.json history.json retry-trend.json; do
+            curl -fsSL "${PAGES_URL}/${f}" -o "allure-results/history/${f}" || rm -f "allure-results/history/${f}"
+          done
 
       - name: Install Allure CLI & generate report
         if: always()

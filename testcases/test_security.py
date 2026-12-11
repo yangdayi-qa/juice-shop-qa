@@ -1,6 +1,8 @@
 import uuid
+
 import allure
 import pytest
+
 from core.http_client import HttpClient
 
 pytestmark = pytest.mark.security

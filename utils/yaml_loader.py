@@ -1,5 +1,7 @@
 from typing import Any
+
 import yaml
+
 from utils.config_loader import PROJECT_ROOT
 
 
@@ -11,7 +13,7 @@ def load_yaml(relative_path: str) -> Any:
     # TODO 2: 使用 with open(file_path, "r", encoding="utf-8") as f: 打开文件
     # TODO 3: 返回 yaml.safe_load(f) or []
     file_path = PROJECT_ROOT / relative_path
-    with open(file_path,"r",encoding="utf-8") as f:
+    with open(file_path,encoding="utf-8") as f:
         return yaml.safe_load(f) or []
 
 

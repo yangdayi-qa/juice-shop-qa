@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
+
 import yaml
 
 # 自动定位项目根目录（utils/config_loader.py 的上一级的上一级 = 项目根目录）
@@ -8,7 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "settings.yaml"
 
 
-def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> Dict[str, Any]:
+def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
     """
     加载 YAML 环境配置，并支持环境变量（BASE_URL / TIMEOUT）优先覆盖（12-Factor 原则）
     返回示例：{"env": "local", "base_url": "http://127.0.0.1:3000", "timeout": 10}
@@ -21,7 +22,7 @@ def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> Dict[str, Any]:
     # TODO 3: 环境变量优先覆盖 timeout：
     #         如果 os.getenv("TIMEOUT") 有值，转成 int 后覆盖 config["timeout"]
     # TODO 4: 返回 config 字典
-    with open(config_path,"r",encoding="utf-8") as f:
+    with open(config_path,encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
     env_url = os.getenv("BASE_URL")
     if env_url:

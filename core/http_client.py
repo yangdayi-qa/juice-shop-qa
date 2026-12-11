@@ -1,15 +1,14 @@
-import re
-
-from requests.adapters import HTTPAdapter
-from urllib3.util import retry
-from urllib3.util.retry import Retry
-from utils.logger import get_logger
-logger = get_logger(__name__)
 import json
-from typing import Optional
+
 import allure
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
 from utils.config_loader import load_config
+from utils.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class HttpClient:
@@ -17,8 +16,8 @@ class HttpClient:
 
     def __init__(
         self,
-        base_url: Optional[str] = None,
-        timeout: Optional[int] = None,
+        base_url: str | None = None,
+        timeout: int | None = None,
     ):
         cfg = load_config()
         # TODO 1: 初始化 4 个实例属性：

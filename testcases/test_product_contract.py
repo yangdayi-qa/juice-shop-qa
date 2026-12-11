@@ -1,8 +1,8 @@
-from statistics import variance
 
 import allure
 import pytest
 from jsonschema import validate
+
 from core.http_client import HttpClient
 from schemas.product_schema import PRODUCT_SEARCH_SCHEMA
 

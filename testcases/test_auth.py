@@ -1,6 +1,8 @@
 import uuid
+
 import allure
 import pytest
+
 from core.http_client import HttpClient
 from utils.yaml_loader import load_yaml
 
@@ -17,7 +19,7 @@ def test_login_negative_cases(case: dict):
     # TODO 1: 用 client.post("/rest/user/login", json={"email": case["email"], "password": case["password"]}) 发请求
     # TODO 2: 断言 resp.status_code == case["expected_status"]
     # TODO 3: 断言 case["expected_msg"] in resp.text
-    resp = client.post("/rest/user/login",json={f"email": case["email"], "password": case["password"]})
+    resp = client.post("/rest/user/login",json={"email": case["email"], "password": case["password"]})
     assert resp.status_code == case["expected_status"]
     assert case["expected_msg"] in resp.text
 
