@@ -1,0 +1,91 @@
+# OWASP Juice Shop 接口与安全缺陷报告集（模拟禅道 / Jira 标准）
+
+> **被测系统**：`OWASP Juice Shop`（Docker `bkimminich/juice-shop:latest`）  
+> **自动化追踪工程**：`https://github.com/yangdayi-qa/juice-shop-qa`  
+> **测试负责人**：杨大亿｜**日期**：2026-12-11  
+> **追踪方式**：全部缺陷均已纳入 `testcases/test_security.py` 并通过 `@pytest.mark.xfail(raises=AssertionError, strict=True)` 持续回归追踪；开发修复后 CI 将自动触发 `XPASS` 提醒转正为永久防御用例。
+
+---
+
+## 缺陷汇总表
+
+| 缺陷编号 | 缺陷标题 | 严重等级 | OWASP 分类 | 关联自动化用例 | 状态 |
+| :---: | :--- | :---: | :--- | :--- | :---: |
+| **BUG-001** | 水平越权（IDOR 读）：顾客 A 可查看顾客 B 购物车 | **P0 致命** | API1:2023 BOLA | `test_horizontal_idor_view_other_basket` | Open (`XFAIL`) |
+| **BUG-002** | 登录接口 SQL 注入：`' OR 1=1--` 免密直登超管 | **P0 致命** | A03:2021 Injection | `test_sql_injection_login_bypass` | Open (`XFAIL`) |
+| **BUG-003** | 注册批量赋值垂直提权：传 `role=admin` 变管理员 | **P0 致命** | API3:2023 BOPLA | `test_mass_assignment_register_admin` | Open (`XFAIL`) |
+| **BUG-004** | 购物车修改数量未校验非负：`quantity=-5` 放行 | **P0 致命** | 业务资金安全 | `test_negative_quantity_in_basket` | Open (`XFAIL`) |
+| **BUG-005** | 水平越权（IDOR 写）：顾客 A 可篡改顾客 B 购物车数量 | **P0 致命** | API1:2023 BOLA | `test_horizontal_idor_modify_other_basket_item` | Open (`XFAIL`) |
+
+---
+
+## 缺陷明细（证据链完整版）
+
+### BUG-001：水平越权（IDOR 读）——顾客 A 持自己 Token 可查看顾客 B 购物车
+- **严重等级**：P0（致命 · 隐私泄露）
+- **前置条件**：顾客 A（Token A，`bid_a`）与顾客 B（Token B，`bid_b`）均已登录；顾客 B 购物车中已加入商品。
+- **复现步骤**：
+  ```bash
+  curl -H "Authorization: Bearer <TOKEN_A>" http://127.0.0.1:3000/rest/basket/<BID_B>
+  ```
+- **预期结果**：返回 `401 Unauthorized` 或 `403 Forbidden`，禁止跨用户查看购物车。
+- **实际结果**：返回 `200 OK`，完整泄露顾客 B 的购物车商品明细与价格。
+- **根因与修复建议**：`GET /rest/basket/:id` 仅校验了用户是否登录，未校验路径参数 `:id` 是否归属于当前 JWT 中的 `bid`。修复：在服务端强校验 `Number(req.params.id) === authenticatedUser.bid`，不匹配直接返回 `403`。
+
+---
+
+### BUG-002：登录接口 SQL 注入漏洞——万能密码免密登录管理员
+- **严重等级**：P0（致命 · 认证绕过）
+- **复现步骤**：
+  ```bash
+  curl -X POST http://127.0.0.1:3000/rest/user/login \
+    -H "Content-Type: application/json" \
+    -d '{"email": "'"'"' OR 1=1--", "password": "wrong_password"}'
+  ```
+- **预期结果**：返回 `401 Unauthorized`（`Invalid email or password.`）。
+- **实际结果**：返回 `200 OK`，直接签发管理员 `admin@juice-sh.op` 的有效 JWT Token。
+- **根因与修复建议**：登录查询直接拼接 `req.body.email` 到 SQL 字符串中。修复：全部改用 ORM / 参数化占位符（Prepared Statement），绝不拼接用户输入。
+
+---
+
+### BUG-003：注册接口批量赋值（Mass Assignment）垂直提权
+- **严重等级**：P0（致命 · 垂直越权）
+- **复现步骤**：
+  ```bash
+  curl -X POST http://127.0.0.1:3000/api/Users/ \
+    -H "Content-Type: application/json" \
+    -d '{"email":"hacker@test.local","password":"QaPassword@123","passwordRepeat":"QaPassword@123","role":"admin","securityQuestion":{"id":1},"securityAnswer":"a"}'
+  ```
+- **预期结果**：忽略客户端传入的 `role` 字段（强制落库为 `customer`）或返回 `400/403` 拒绝。
+- **实际结果**：返回 `201 Created`，响应 `data.role` 为 `"admin"`，普通注册直接获取管理员权限。
+- **根因与修复建议**：服务端直接将 `req.body` 整体透传给 Sequelize `UserModel.create()`。修复：后端使用严格 DTO 字段白名单，仅允许写入 `email/password/securityAnswer`，`role` 由服务端硬编码为 `customer`。
+
+---
+
+### BUG-004：修改购物车商品数量未校验正整数（资金倒扣风险）
+- **严重等级**：P0（致命 · 资损薅羊毛）
+- **复现步骤**：
+  ```bash
+  curl -X PUT http://127.0.0.1:3000/api/BasketItems/<ITEM_ID> \
+    -H "Authorization: Bearer <TOKEN>" \
+    -H "Content-Type: application/json" \
+    -d '{"quantity": -5}'
+  ```
+- **预期结果**：返回 `400 Bad Request` 或 `422 Unprocessable Entity`，拒绝负数与 0 数量。
+- **实际结果**：返回 `200 OK`，数据库成功保存 `quantity: -5`，结账时可能产生负金额订单导致资损。
+- **根因与修复建议**：后端仅校验了库存上限（`quantity <= stock`），未校验下限（`quantity >= 1`）。修复：在控制器与数据库约束层强制校验 `Number.isInteger(quantity) && quantity >= 1`。
+
+---
+
+### BUG-005：水平越权（IDOR 写）——顾客 A 越权修改顾客 B 购物车明细
+- **严重等级**：P0（致命 · 越权篡改）
+- **复现步骤**：顾客 B 加购拿到 `item_id_b`，顾客 A 持自己 Token 请求：
+  ```bash
+  curl -X PUT http://127.0.0.1:3000/api/BasketItems/<ITEM_ID_B> \
+    -H "Authorization: Bearer <TOKEN_A>" \
+    -H "Content-Type: application/json" \
+    -d '{"quantity": 2}'
+  ```
+- **预期结果**：返回 `401` 或 `403`，拒绝修改非本人购物车明细。
+- **实际结果**：返回 `200 OK`，顾客 B 购物车中该商品数量被静默篡改为 `2`。
+- **根因与修复建议**：`PUT /api/BasketItems/:id` 未关联校验该 `BasketItem` 所属 `BasketId` 与当前登录用户的 `bid` 是否一致。修复：更新前先查 `BasketItem.BasketId === authenticatedUser.bid`，不匹配返回 `403`。

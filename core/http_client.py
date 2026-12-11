@@ -1,3 +1,10 @@
+import re
+
+from requests.adapters import HTTPAdapter
+from urllib3.util import retry
+from urllib3.util.retry import Retry
+from utils.logger import get_logger
+logger = get_logger(__name__)
 import json
 from typing import Optional
 import allure
@@ -23,6 +30,10 @@ class HttpClient:
         self.timeout = timeout or cfg["timeout"]
         self.session = requests.Session()
         self.session.trust_env = False
+        retry = Retry(total=2,backoff_factor=0.3,status_forcelist=[502,503,504])
+        adapter = HTTPAdapter(max_retries=retry)
+        self.session.mount("http://",adapter)
+        self.session.mount("https://",adapter)
 
     def set_token(self, token: str) -> None:
         """将 JWT Token 写入 Session 默认请求头，后续所有请求自动携带"""
@@ -52,6 +63,7 @@ class HttpClient:
         url = f"{self.base_url}/{path.lstrip('/')}"
         kwargs.setdefault("timeout",self.timeout)
         resp = self.session.request(method=method.upper(),url=url,**kwargs)
+        logger.info(f"{method.upper()} {url} -> {resp.status_code} ({resp.elapsed.total_seconds() * 1000:.1f}ms)")
         self._attach_allure(method,url,resp)
         return resp
 

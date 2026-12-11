@@ -1,0 +1,89 @@
+name: Juice Shop QA CI & Allure Report
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "juice-shop-pages"
+  cancel-in-progress: false
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    services:
+      juice-shop:
+        image: bkimminich/juice-shop:latest
+        ports:
+          - 3000:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Wait for Juice Shop service ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/rest/admin/application-version >/dev/null; then
+              echo "Juice Shop is ready!"
+              exit 0
+            fi
+            echo "Waiting for Juice Shop ($i/30)..."
+            sleep 2
+          done
+          echo "Juice Shop did not start in time"
+          exit 1
+
+      - name: Run Pytest suite & collect Allure results
+        id: pytest
+        run: |
+          set +e
+          pytest -rx --alluredir=allure-results
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Install Allure CLI & generate report
+        if: always()
+        run: |
+          ALLURE_VER="2.30.0"
+          curl -sSL "https://github.com/allure-framework/allure2/releases/download/${ALLURE_VER}/allure-${ALLURE_VER}.tgz" -o /tmp/allure.tgz
+          tar -xzf /tmp/allure.tgz -C /opt
+          /opt/allure-${ALLURE_VER}/bin/allure generate allure-results --clean -o allure-report
+
+      - name: Upload Allure report artifact for GitHub Pages
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: allure-report
+
+      - name: Enforce Pytest quality gate
+        if: always()
+        run: exit "${{ steps.pytest.outputs.exit_code }}"
+
+  deploy-pages:
+    needs: api-tests
+    if: always() && github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Allure Report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
