@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from platform_app.db import DEFAULT_DB_PATH, create_run, get_run, init_db, list_runs
 from platform_app.runner import ALLOWED_MARKERS, execute_pytest_run
+from utils.ai_diagnose import diagnose_test_log
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -54,6 +55,16 @@ def api_get_run(run_id: int) -> dict[str, Any]:
     if not record:
         raise HTTPException(status_code=404, detail=f"执行记录 #{run_id} 不存在")
     return record
+
+
+@app.post("/api/runs/{run_id}/diagnose")
+def api_diagnose_run(run_id: int) -> dict[str, Any]:
+    """AI + 规则双引擎一键诊断某次构建的日志根因"""
+    record = get_run(run_id, db_path=DB_PATH)
+    if not record:
+        raise HTTPException(status_code=404, detail=f"执行记录 #{run_id} 不存在")
+    diagnosis = diagnose_test_log(record.get("log_output", ""))
+    return {"run_id": run_id, "diagnosis": diagnosis}
 
 
 @app.post("/api/runs", status_code=202)

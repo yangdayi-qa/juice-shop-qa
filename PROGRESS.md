@@ -27,6 +27,8 @@
 | **Checkpoint 15** | 【四期·3】Locust 电商混合场景压测 + SLA 断言 + Node.js 瓶颈分析报告 | `perf/locustfile.py` / `docs/perf_report.md` | ✅ 已通关 |
 | **Checkpoint 16** | 【四期·4】Docker 一键容器化跑测 + GitHub Actions Markdown 战报 + 飞书告警器 | `Dockerfile` / `utils/notifier.py` / `ci.yml` | ✅ 已通关 |
 | **Checkpoint 17** | 【五期·平台化】FastAPI + SQLite 轻量测试执行平台（白名单防注入 + 异步调度 + Web 看板 + 自测） | `platform_app/` / `testcases/test_platform_api.py` | ✅ 已通关 |
+| **Checkpoint 18** | 【五期·金融并发】`Barrier` 5 路同步并发下单幂等性探测（打出真 Bug `BUG-009/010`） | `testcases/test_concurrency_idempotency.py` | ✅ 已通关 |
+| **Checkpoint 19** | 【五期·AI+QA】AI 失败根因自动诊断器并集成进 FastAPI Web 看板 | `utils/ai_diagnose.py` / `platform_app/` | ✅ 已通关 |
 
 ---
 
@@ -47,3 +49,5 @@
 - **Checkpoint 15（2026-12-11 · 四期第 3 关通关！）**：手写 `perf/locustfile.py`（70% 读 / 20% 查 / 10% 写清理 + `@events.quitting` 自动 SLA 性能门禁），30 并发 20s 实测 **`1,266 reqs / 0.00% 失败 / 63.46 RPS / P95 76ms`**，SLA 门禁一次通过（exit code 0），精准定界 SQLite 写锁导致的 `POST /api/BasketItems` P50 16ms → P95 120ms 长尾抖动，输出专业报告 `docs/perf_report.md`。
 - **Checkpoint 16（2026-12-11 · 16 关全线大满贯🏆！）**：零提示手写 `utils/notifier.py` 飞书告警模块（配套 `unittest.mock.patch` 离线单测）、落地 `Dockerfile` + `docker-compose.yml`（带 `healthcheck` 容器化一键跑测）以及 GitHub Actions `$GITHUB_STEP_SUMMARY` Markdown 战报；全仓 **`ruff check .` 零报错** + 4 进程并发跑满全部 **24 条全栈用例（`16 passed, 8 xfailed in 4.46s`）**！
 - **Checkpoint 17（2026-12-11 · 五期测开平台化上线🚀！）**：完成 `platform_app/` 轻量级 **FastAPI + SQLite 测试执行与质量看板平台**，手写 `build_pytest_cmd`（`ALLOWED_MARKERS` 白名单 + `subprocess` 列表防命令注入）与 `parse_pytest_summary` 正则汇总解析器；实机在 `http://127.0.0.1:8008` 页面一键触发 `#1 smoke`（`5/0/0，1.1s`）与 `#2 all`（**`19 passed, 8 xfailed, 4.06s`**）全量回归并实时查看日志与 SQLite 历史落库！全仓总用例达 **27 条**。
+- **Checkpoint 18（2026-12-11 · 金融并发幂等十连击！）**：零提示独立手写 `testcases/test_concurrency_idempotency.py`，用 `threading.Barrier(5)` + `ThreadPoolExecutor(5)` + 每线程独立 `HttpClient` 同毫秒并发冲击下单接口，一举打出 **P0 金融并发重复下单漏洞 `BUG-009`**（1 份购物车瞬间生成 5 笔重复订单）与 **空车下单漏洞 `BUG-010`**（`2 xfailed in 0.50s`，`ruff` 零报错），缺陷库扩充至 **10 个真实缺陷**！
+- **Checkpoint 19（2026-12-11 · 19 关五期大圆满🏆！）**：完成 `utils/ai_diagnose.py`（确定性规则引擎 + 可选 `LLM_API_KEY` 大模型双引擎失败根因诊断器）并接入 FastAPI `/api/runs/{id}/diagnose` 与 Web 看板「🤖 AI 一键诊断」按钮；全仓 **`ruff check .` 零报错** + 4 进程并发跑满 **31 条全栈用例（`21 passed, 10 xfailed in 3.69s`）**！

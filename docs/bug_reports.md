@@ -19,6 +19,8 @@
 | **BUG-006** | 敏感目录暴露：匿名访问 `/ftp` 泄露 `acquisitions.md` 等机密文件 | **P1 高危** | A05:2021 Misconfig | `test_sensitive_ftp_directory_exposed` | Open (`XFAIL`) |
 | **BUG-007** | 订单水平越权（Order IDOR）：顾客 A 可偷看顾客 B 订单金额与明细 | **P0 致命** | API1:2023 BOLA | `test_order_tracking_idor_leaks_other_user_order` | Open (`XFAIL`) |
 | **BUG-008** | 前端 DOM XSS 注入：搜索框参数 `<iframe src=javascript:...>` 弹窗执行 | **P0 致命** | A03:2021 XSS | `test_dom_xss_in_search_query` | Open (`XFAIL`) |
+| **BUG-009** | 并发重复下单（缺失幂等锁）：5 路并发提交同购物车瞬间生成 5 个重复订单 | **P0 致命** | 金融并发安全 | `test_concurrent_checkout_idempotency_prevents_double_order` | Open (`XFAIL`) |
+| **BUG-010** | 空购物车下单未拦截：0 商品购物车仍可 `checkout` 生成空订单并扣运费 | **P1 高危** | 业务资金安全 | `test_empty_basket_checkout_rejected` | Open (`XFAIL`) |
 
 ---
 
@@ -125,3 +127,21 @@
 - **预期结果**：搜索关键词以纯文本转义渲染，浏览器不执行任何注入脚本（`alerts == []`）。
 - **实际结果**：浏览器直接执行了注入的 `javascript:alert(...)` 弹出警告框，攻击者可借此窃取 `localStorage` 中的用户 JWT Token。
 - **根因与修复建议**：前端使用 `bypassSecurityTrustHtml` 绕过了 Angular 默认的 XSS 消毒机制。修复：移除 `bypassSecurityTrustHtml`，统一使用模板插值纯文本绑定，并配合 `HttpOnly` Cookie 存放登录态与严格 CSP 策略。
+
+---
+
+### BUG-009：下单结算接口缺失并发锁与幂等性校验（5 路并发瞬间生成 5 笔重复订单）
+- **严重等级**：P0（致命 · 重复扣款 / 库存超卖）
+- **复现步骤**：使用 `ThreadPoolExecutor(5)` + `threading.Barrier(5)` 在同一毫秒对同一购物车 `bid` 并发发起 5 次 `POST /rest/basket/<BID>/checkout`。
+- **预期结果**：仅 1 个请求成功返回 `200` 生成唯一订单号，其余 4 个并发请求被幂等拦截（返回 `409 Conflict` / `400` 或复用同一订单结果）。
+- **实际结果**：5 条线程全部返回 `200 OK`，瞬时生成 5 个完全不同的订单号（如 `f52b-f188...`、`f52b-bc58...` 等），存在严重重复扣款与超卖资损风险。
+- **根因与修复建议**：结算流程未校验 `Idempotency-Key` 幂等令牌，也未对购物车加分布式锁/数据库行级事务锁（`SELECT ... FOR UPDATE`）。修复：要求客户端携带唯一 `Idempotency-Key` 并通过 Redis `SETNX` 分布式锁 + 订单表唯一幂等键约束保证“同一提交最多成交 1 单”。
+
+---
+
+### BUG-010：空购物车仍允许调用 `checkout` 生成 0 商品订单
+- **严重等级**：P1（高危 · 资金与订单脏数据）
+- **复现步骤**：清空购物车确认 `Products == []` 后，直接调用 `POST /rest/basket/<BID>/checkout`。
+- **预期结果**：返回 `400 Bad Request` 或 `422 Unprocessable Entity`，拒绝空购物车下单。
+- **实际结果**：返回 `200 OK` 并签发新订单号，产生空商品订单且可能误扣配送费。
+- **根因与修复建议**：`checkout` 控制器未在事务起始处校验 `basket.Products.length > 0`。修复：结账前先强校验商品明细非空，空车直接返回 `400`。

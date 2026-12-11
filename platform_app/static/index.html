@@ -92,6 +92,7 @@
         <button class="pill" data-marker="checkout">💳 checkout 下单</button>
         <button class="pill" data-marker="pipeline">🔗 pipeline 链路</button>
         <button class="pill" data-marker="security">🛡️ security 安全</button>
+        <button class="pill" data-marker="concurrency">⚡ concurrency 并发</button>
         <button class="pill" data-marker="ui">🌐 ui 混合</button>
       </div>
       <button class="btn" id="run-btn" onclick="triggerRun()">▶ 一键触发执行</button>
@@ -111,7 +112,11 @@
       </div>
 
       <div class="card">
-        <div style="font-weight:600;" id="log-title">🖥️ 实时执行日志</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="font-weight:600;" id="log-title">🖥️ 实时执行日志</div>
+          <button class="btn btn-outline" style="padding:5px 12px;font-size:12px;" onclick="diagnoseCurrentRun()">🤖 AI 一键诊断</button>
+        </div>
+        <div id="diag-box" style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid var(--blue);font-size:12px;"></div>
         <pre id="log-box">选择左侧一条构建记录，或点击「一键触发执行」查看实时输出...</pre>
       </div>
     </div>
@@ -171,7 +176,23 @@
       const r = await res.json();
       document.getElementById("log-title").textContent = `🖥️ 构建 #${r.id}（${r.marker}）· ${r.status.toUpperCase()}`;
       document.getElementById("log-box").textContent = r.log_output || (r.status === "running" ? "⏳ Pytest 正在后台执行，请稍候..." : "(无日志)");
-      if (highlight) loadRuns();
+      if (highlight) {
+        document.getElementById("diag-box").style.display = "none";
+        loadRuns();
+      }
+    }
+
+    async function diagnoseCurrentRun() {
+      if (!selectedRunId) { alert("请先选择一条构建记录"); return; }
+      const box = document.getElementById("diag-box");
+      box.style.display = "block";
+      box.textContent = "🤖 正在分析终端日志与失败堆栈...";
+      const res = await fetch(`/api/runs/${selectedRunId}/diagnose`, { method: "POST" });
+      const data = await res.json();
+      const d = data.diagnosis;
+      const tips = (d.suggestions || []).map(s => `<li>${s}</li>`).join("");
+      const aiBlock = d.ai_insight ? `<div style="margin-top:6px;color:#93c5fd;">✨ LLM 深度分析：${d.ai_insight}</div>` : "";
+      box.innerHTML = `<div><strong>【${d.category}】</strong>（模式：<code>${d.mode}</code>）</div><div style="margin-top:4px;">${d.root_cause}</div>${aiBlock}<ul style="margin:6px 0 0 18px;color:var(--muted);">${tips}</ul>`;
     }
 
     async function triggerRun() {

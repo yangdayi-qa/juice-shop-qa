@@ -35,9 +35,9 @@ def write_allure_categories(results_dir: Path) -> None:
     """写入 categories.json，点亮 Allure 的 CATEGORIES 缺陷自动分类面板"""
     categories = [
         {
-            "name": "已知高危安全缺陷 (Known P0 Bugs)",
+            "name": "已知高危缺陷 (Known P0/P1 Bugs)",
             "matchedStatuses": ["skipped"],
-            "messageRegex": ".*(BUG-00|越权|SQL|提权|负数).*",
+            "messageRegex": ".*(BUG-0|越权|SQL|提权|负数|并发|幂等).*",
         },
         {
             "name": "业务断言失败 (Product Defect)",

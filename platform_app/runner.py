@@ -18,6 +18,7 @@ ALLOWED_MARKERS: set[str] = {
     "security",
     "ui",
     "platform",
+    "concurrency",
 }
 
 
