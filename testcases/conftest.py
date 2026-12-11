@@ -8,7 +8,7 @@ from playwright.sync_api import Page, sync_playwright
 
 from core.http_client import HttpClient
 from utils.allure_helper import generate_allure_metadata
-from utils.config_loader import load_config
+from utils.config_loader import PROJECT_ROOT, load_config
 
 
 def _create_authed_shopper() -> dict[str, Any]:
@@ -66,13 +66,57 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]):
     setattr(item, f"rep_{rep.when}", rep)
 
 
+def _attach_ui_failure_artifacts(page: Page, context: Any, request: pytest.FixtureRequest) -> None:
+    """UI 用例失败时：自动截全屏 PNG + 保存 Playwright Trace 时间旅行回放包并挂入 Allure"""
+    rep_call = getattr(request.node, "rep_call", None)
+    if rep_call and rep_call.failed:
+        screenshot = page.screenshot(full_page=True)
+        allure.attach(
+            screenshot,
+            name=f"失败现场截图 - {request.node.name}",
+            attachment_type=allure.attachment_type.PNG,
+        )
+        trace_dir = PROJECT_ROOT / "traces"
+        trace_dir.mkdir(parents=True, exist_ok=True)
+        trace_path = trace_dir / f"{request.node.name}.zip"
+        context.tracing.stop(path=str(trace_path))
+        allure.attach.file(
+            str(trace_path),
+            name=f"Playwright Trace 时间旅行回放包 - {request.node.name}",
+            extension="zip",
+        )
+    else:
+        context.tracing.stop()
+
+
+@pytest.fixture(scope="function")
+def guest_page(request: pytest.FixtureRequest) -> Generator[Page, None, None]:
+    """未登录访客浏览器页面（跳过欢迎/Cookie 横幅，用于测试真实登录表单正反向场景；失败自动截图+Trace）"""
+    base_url = load_config()["base_url"]
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context.tracing.start(screenshots=True, snapshots=True, sources=True)
+        context.add_cookies(
+            [
+                {"name": "welcomebanner_status", "value": "dismiss", "url": base_url},
+                {"name": "cookieconsent_status", "value": "dismiss", "url": base_url},
+            ]
+        )
+        page = context.new_page()
+        yield page
+        _attach_ui_failure_artifacts(page, context, request)
+        context.close()
+        browser.close()
+
+
 @pytest.fixture(scope="function")
 def authed_page(shopper: dict[str, Any], request: pytest.FixtureRequest) -> Generator[Page, None, None]:
     """
     Playwright API+UI 混合提速夹具：
     1. 复用 shopper 夹具通过 API 拿到的 JWT Token 与购物车 ID（bid）
     2. 预注入 Cookie（跳过欢迎弹窗/Cookie 横幅）与 localStorage/sessionStorage（秒跳过 UI 登录）
-    3. yield 后置自动检测失败：若用例标红，立刻全屏截图并挂入 Allure 报告！
+    3. yield 后置自动检测失败：若用例标红，立刻全屏截图 + Playwright Trace 录屏包挂入 Allure！
     """
     base_url = load_config()["base_url"]
     token = shopper["token"]
@@ -81,6 +125,7 @@ def authed_page(shopper: dict[str, Any], request: pytest.FixtureRequest) -> Gene
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context.tracing.start(screenshots=True, snapshots=True, sources=True)
         context.add_cookies(
             [
                 {"name": "welcomebanner_status", "value": "dismiss", "url": base_url},
@@ -94,17 +139,7 @@ def authed_page(shopper: dict[str, Any], request: pytest.FixtureRequest) -> Gene
             f"window.sessionStorage.setItem('bid', '{bid}');"
         )
         yield page
-
-        # 用例失败时自动全屏截图并挂载到 Allure 报告
-        rep_call = getattr(request.node, "rep_call", None)
-        if rep_call and rep_call.failed:
-            screenshot = page.screenshot(full_page=True)
-            allure.attach(
-                screenshot,
-                name=f"失败现场截图 - {request.node.name}",
-                attachment_type=allure.attachment_type.PNG,
-            )
-
+        _attach_ui_failure_artifacts(page, context, request)
         context.close()
         browser.close()
 

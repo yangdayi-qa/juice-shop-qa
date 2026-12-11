@@ -1,0 +1,12 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "id": 1,
+      "name": "One Day Delivery",
+      "price": 0.99,
+      "eta": 1,
+      "icon": "fas fa-rocket"
+    }
+  ]
+}

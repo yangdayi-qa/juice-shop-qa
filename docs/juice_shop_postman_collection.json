@@ -1,0 +1,231 @@
+{
+  "info": {
+    "name": "OWASP Juice Shop QA Pipeline (Exported from YAML)",
+    "description": "由 juice-shop-qa 框架自动从 data/shop_pipeline.yaml 导出，可直接导入 Apipost / Apifox / Postman 联调",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "bid",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. 搜索商品并自动提取第 1 个商品 ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/products/search",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "products",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Apple Juice"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+              "const respJson = pm.response.json();",
+              "pm.collectionVariables.set(\"product_id\", respJson?.data?.[0]?.id);",
+              "pm.collectionVariables.set(\"product_name\", respJson?.data?.[0]?.name);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. 引用上游 {{product_id}} 和 {{bid}} 加入购物车，并提取明细 item_id",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/BasketItems/",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "BasketItems"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ProductId\": \"{{product_id}}\",\n  \"BasketId\": \"{{bid}}\",\n  \"quantity\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+              "const respJson = pm.response.json();",
+              "pm.collectionVariables.set(\"item_id\", respJson?.data?.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. 引用上游 {{item_id}} 修改购物车数量为 4",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/BasketItems/{{item_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "BasketItems",
+            "{{item_id}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quantity\": 4\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. 查购物车确认数量为 4",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/basket/{{bid}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "basket",
+            "{{bid}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. 清理刚加购的 {{item_id}}，还原空购物车",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/BasketItems/{{item_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "BasketItems",
+            "{{item_id}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

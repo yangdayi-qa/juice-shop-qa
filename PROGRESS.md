@@ -29,6 +29,9 @@
 | **Checkpoint 17** | 【五期·平台化】FastAPI + SQLite 轻量测试执行平台（白名单防注入 + 异步调度 + Web 看板 + 自测） | `platform_app/` / `testcases/test_platform_api.py` | ✅ 已通关 |
 | **Checkpoint 18** | 【五期·金融并发】`Barrier` 5 路同步并发下单幂等性探测（打出真 Bug `BUG-009/010`） | `testcases/test_concurrency_idempotency.py` | ✅ 已通关 |
 | **Checkpoint 19** | 【五期·AI+QA】AI 失败根因自动诊断器并集成进 FastAPI Web 看板 | `utils/ai_diagnose.py` / `platform_app/` | ✅ 已通关 |
+| **Checkpoint 20** | 【六期·自动化深挖】接口基准快照与递归 Diff 引擎（忽略动态字段 + 抓字段缺失/类型漂移） | `utils/snapshot_diff.py` / `testcases/test_snapshot_contract.py` | ✅ 已通关 |
+| **Checkpoint 21** | 【六期·UI 深度】Playwright 真实表单登录 POM + 购物车页 + 失败 Trace 录屏回放 | `pages/login_page.py` / `testcases/test_ui_e2e.py` | ✅ 已通关 |
+| **Checkpoint 22** | 【六期·质量内建】`Faker` 数据工厂 + `pytest-cov` 覆盖率门禁 + 一键导出 Postman/Apipost Collection | `utils/data_factory.py` / `tools/export_postman.py` | ✅ 已通关 |
 
 ---
 
@@ -51,3 +54,6 @@
 - **Checkpoint 17（2026-12-11 · 五期测开平台化上线🚀！）**：完成 `platform_app/` 轻量级 **FastAPI + SQLite 测试执行与质量看板平台**，手写 `build_pytest_cmd`（`ALLOWED_MARKERS` 白名单 + `subprocess` 列表防命令注入）与 `parse_pytest_summary` 正则汇总解析器；实机在 `http://127.0.0.1:8008` 页面一键触发 `#1 smoke`（`5/0/0，1.1s`）与 `#2 all`（**`19 passed, 8 xfailed, 4.06s`**）全量回归并实时查看日志与 SQLite 历史落库！全仓总用例达 **27 条**。
 - **Checkpoint 18（2026-12-11 · 金融并发幂等十连击！）**：零提示独立手写 `testcases/test_concurrency_idempotency.py`，用 `threading.Barrier(5)` + `ThreadPoolExecutor(5)` + 每线程独立 `HttpClient` 同毫秒并发冲击下单接口，一举打出 **P0 金融并发重复下单漏洞 `BUG-009`**（1 份购物车瞬间生成 5 笔重复订单）与 **空车下单漏洞 `BUG-010`**（`2 xfailed in 0.50s`，`ruff` 零报错），缺陷库扩充至 **10 个真实缺陷**！
 - **Checkpoint 19（2026-12-11 · 19 关五期大圆满🏆！）**：完成 `utils/ai_diagnose.py`（确定性规则引擎 + 可选 `LLM_API_KEY` 大模型双引擎失败根因诊断器）并接入 FastAPI `/api/runs/{id}/diagnose` 与 Web 看板「🤖 AI 一键诊断」按钮；全仓 **`ruff check .` 零报错** + 4 进程并发跑满 **31 条全栈用例（`21 passed, 10 xfailed in 3.69s`）**！
+- **Checkpoint 20（2026-12-11 · 六期第 1 关通关！）**：手写递归基准快照引擎 `utils/snapshot_diff.py`（`DEFAULT_IGNORE_KEYS` 忽略动态时间戳 + 递归检出字段缺失与类型漂移），驱动商品搜索与配送方式接口快照回归一次通过（`3 passed in 0.17s`，总用例达 **34 条**）。
+- **Checkpoint 21（2026-12-11 · 六期第 2 关通关！）**：手写 `pages/login_page.py` + `testcases/test_ui_e2e.py`（真实登录表单反向报错 + 正向登录+API 造数+购物车页总价 `3.98` 渲染校验，4 条 UI 全绿 `4.96s`），并实战触发验证了 `conftest.py` 的 **Playwright Trace Viewer (`context.tracing`)** 失败自动录制 `1.1 MB` 回放包钩子！
+- **Checkpoint 22（2026-12-11 · 22 关六期全线大满贯🏆！）**：完成 `utils/data_factory.py`（`Faker` 随机用户/10 位手机号地址/16 位支付卡工厂，100% 自测覆盖并通过真实 Juice Shop 校验）、`tools/export_postman.py`（正则 `${var}` → `{{var}}` 一键导出 5 步标准 Postman/Apipost v2.1 Collection 至 `docs/juice_shop_postman_collection.json`）以及 `pytest-cov` 覆盖率门禁（`--cov-fail-under=75` 实测 **`78.63%`** 达标并接入 CI）；全仓 **`ruff check .` 零报错** + 4 进程并发跑满 **38 条全栈用例（`28 passed, 10 xfailed in 4.57s`）**！

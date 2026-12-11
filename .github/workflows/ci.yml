@@ -57,11 +57,11 @@ jobs:
           echo "Juice Shop did not start in time"
           exit 1
 
-      - name: Run Pytest suite in parallel & collect Allure results
+      - name: Run Pytest suite in parallel with coverage gate & Allure results
         id: pytest
         run: |
           set +e
-          pytest -n auto -rx --alluredir=allure-results
+          pytest -n auto -rx --alluredir=allure-results --cov=core --cov=utils --cov=apis --cov=platform_app --cov=tools --cov-report=term-missing --cov-fail-under=75
           echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Pull previous Allure history for Trend chart

@@ -5,4 +5,9 @@ __pycache__/
 reports/
 allure-results/
 logs/
+traces/
+.coverage
+.coverage.*
+htmlcov/
+.env
 .DS_Store

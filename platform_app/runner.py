@@ -19,6 +19,7 @@ ALLOWED_MARKERS: set[str] = {
     "ui",
     "platform",
     "concurrency",
+    "contract",
 }
 
 
