@@ -1,10 +1,14 @@
 import uuid
+from collections.abc import Generator
 from typing import Any
 
+import allure
 import pytest
+from playwright.sync_api import Page, sync_playwright
 
 from core.http_client import HttpClient
 from utils.allure_helper import generate_allure_metadata
+from utils.config_loader import load_config
 
 
 def _create_authed_shopper() -> dict[str, Any]:
@@ -39,7 +43,7 @@ def _create_authed_shopper() -> dict[str, Any]:
 
     auth = login.json()["authentication"]
     client.set_token(auth["token"])
-    return {"client": client, "email": email, "bid": auth["bid"]}
+    return {"client": client, "email": email, "bid": auth["bid"], "token": auth["token"]}
 
 
 @pytest.fixture(scope="function")
@@ -52,6 +56,57 @@ def shopper() -> dict[str, Any]:
 def other_shopper() -> dict[str, Any]:
     """独立已登录顾客 B（Checkpoint 5 水平越权专用）"""
     return _create_authed_shopper()
+
+
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]):
+    """记录每条用例的执行阶段结果（setup/call/teardown），供失败自动截图钩子读取"""
+    outcome = yield
+    rep = outcome.get_result()
+    setattr(item, f"rep_{rep.when}", rep)
+
+
+@pytest.fixture(scope="function")
+def authed_page(shopper: dict[str, Any], request: pytest.FixtureRequest) -> Generator[Page, None, None]:
+    """
+    Playwright API+UI 混合提速夹具：
+    1. 复用 shopper 夹具通过 API 拿到的 JWT Token 与购物车 ID（bid）
+    2. 预注入 Cookie（跳过欢迎弹窗/Cookie 横幅）与 localStorage/sessionStorage（秒跳过 UI 登录）
+    3. yield 后置自动检测失败：若用例标红，立刻全屏截图并挂入 Allure 报告！
+    """
+    base_url = load_config()["base_url"]
+    token = shopper["token"]
+    bid = shopper["bid"]
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context.add_cookies(
+            [
+                {"name": "welcomebanner_status", "value": "dismiss", "url": base_url},
+                {"name": "cookieconsent_status", "value": "dismiss", "url": base_url},
+                {"name": "token", "value": token, "url": base_url},
+            ]
+        )
+        page = context.new_page()
+        page.add_init_script(
+            f"window.localStorage.setItem('token', '{token}');"
+            f"window.sessionStorage.setItem('bid', '{bid}');"
+        )
+        yield page
+
+        # 用例失败时自动全屏截图并挂载到 Allure 报告
+        rep_call = getattr(request.node, "rep_call", None)
+        if rep_call and rep_call.failed:
+            screenshot = page.screenshot(full_page=True)
+            allure.attach(
+                screenshot,
+                name=f"失败现场截图 - {request.node.name}",
+                attachment_type=allure.attachment_type.PNG,
+            )
+
+        context.close()
+        browser.close()
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:

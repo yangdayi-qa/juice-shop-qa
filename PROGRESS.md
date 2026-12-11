@@ -21,7 +21,7 @@
 | **Checkpoint 9** | 【二期】输出大厂标准安全缺陷报告集（模拟禅道/Jira） | `docs/bug_reports.md` | ✅ 已通关 |
 | **Checkpoint 10** | 【三期·A】电商下单支付完整闭环 + `Decimal` 精准算账 + 余额/优惠券边界 | `testcases/test_checkout_flow.py` | ✅ 已通关 |
 | **Checkpoint 11** | 【三期·C】点亮公网 Allure 历史趋势图/环境/分类 + `xdist` 并发 + `ruff` 门禁 | `conftest.py` / `ci.yml` | ✅ 已通关 |
-| **Checkpoint 12** | 【三期·B】Playwright POM 架构 + API/UI 混合提速 + 失败自动截图 + 云端无头 UI | `pages/` / `testcases/test_ui_shop.py` | 🚧 进行中 |
+| **Checkpoint 12** | 【三期·B】Playwright POM 架构 + API/UI 混合提速 + 失败自动截图 + 云端无头 UI | `pages/` / `testcases/test_ui_shop.py` | ✅ 已通关 |
 
 ---
 
@@ -36,3 +36,4 @@
 - **Checkpoint 8 & 9（2026-12-11 · 二期全线收官！）**：云端 GitHub Actions Service Container 自动拉起 `bkimminich/juice-shop` 并跑通全量 12 条用例（`536ms`，`7 passed / 5 xfailed`，4 大 Feature 模块清晰展示），在线 Allure 报告成功部署至 https://yangdayi-qa.github.io/juice-shop-qa/ ；同步沉淀 5 份大厂标准 P0 安全缺陷单至 `docs/bug_reports.md`。
 - **Checkpoint 10（2026-12-11 · 三期路线 A 通关！）**：手写 `testcases/test_checkout_flow.py`（`3 passed in 0.35s`），打通银行卡完整下单结算 + `Decimal(str(...))` 金融级精准算账（`1.99*2 + 0.99 = 4.97`）+ 下单后购物车自动清空校验，并覆盖零余额钱包拦截与伪造优惠券 `404` 拦截边界。
 - **Checkpoint 11（2026-12-11 · 三期路线 C 通关！）**：手写 `utils/allure_helper.py` 与 `conftest.py` `pytest_sessionfinish` 主控防并发撞车钩子，生成 `environment.properties` / `categories.json` / `executor.json`；升级 `ci.yml` 集成 `ruff check .` 静态代码门禁（首次即抓出 30 处误导入与风格问题并一键清理）、`pytest -n auto` 并发执行（`10 passed, 5 xfailed in 0.95s`）以及拉取 GitHub Pages `history/*.json` 点亮公网 **TREND 趋势曲线**！
+- **Checkpoint 12（2026-12-11 · 12 关全线大满贯🏆！）**：零提示独立手写 Playwright POM（`pages/shop_page.py`）与 API/UI 混合用例（`testcases/test_ui_shop.py`），实现 Token+Cookie 注入秒跳登录与弹窗、UI 加购→后端 API 双断言、`page.route()` Mock 500 容错验证与 `pytest_runtest_makereport` 失败自动截图；全仓 **`ruff check .` 一次零报错** + 4 进程并发 **`12 passed, 5 xfailed in 2.49s`**（15 API + 2 UI）！
