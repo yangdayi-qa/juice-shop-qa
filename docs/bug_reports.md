@@ -16,6 +16,9 @@
 | **BUG-003** | 注册批量赋值垂直提权：传 `role=admin` 变管理员 | **P0 致命** | API3:2023 BOPLA | `test_mass_assignment_register_admin` | Open (`XFAIL`) |
 | **BUG-004** | 购物车修改数量未校验非负：`quantity=-5` 放行 | **P0 致命** | 业务资金安全 | `test_negative_quantity_in_basket` | Open (`XFAIL`) |
 | **BUG-005** | 水平越权（IDOR 写）：顾客 A 可篡改顾客 B 购物车数量 | **P0 致命** | API1:2023 BOLA | `test_horizontal_idor_modify_other_basket_item` | Open (`XFAIL`) |
+| **BUG-006** | 敏感目录暴露：匿名访问 `/ftp` 泄露 `acquisitions.md` 等机密文件 | **P1 高危** | A05:2021 Misconfig | `test_sensitive_ftp_directory_exposed` | Open (`XFAIL`) |
+| **BUG-007** | 订单水平越权（Order IDOR）：顾客 A 可偷看顾客 B 订单金额与明细 | **P0 致命** | API1:2023 BOLA | `test_order_tracking_idor_leaks_other_user_order` | Open (`XFAIL`) |
+| **BUG-008** | 前端 DOM XSS 注入：搜索框参数 `<iframe src=javascript:...>` 弹窗执行 | **P0 致命** | A03:2021 XSS | `test_dom_xss_in_search_query` | Open (`XFAIL`) |
 
 ---
 
@@ -89,3 +92,36 @@
 - **预期结果**：返回 `401` 或 `403`，拒绝修改非本人购物车明细。
 - **实际结果**：返回 `200 OK`，顾客 B 购物车中该商品数量被静默篡改为 `2`。
 - **根因与修复建议**：`PUT /api/BasketItems/:id` 未关联校验该 `BasketItem` 所属 `BasketId` 与当前登录用户的 `bid` 是否一致。修复：更新前先查 `BasketItem.BasketId === authenticatedUser.bid`，不匹配返回 `403`。
+
+---
+
+### BUG-006：敏感目录暴露（`/ftp` 目录遍历泄露内部机密文档）
+- **严重等级**：P1（高危 · 信息泄露）
+- **复现步骤**：
+  ```bash
+  curl -i http://127.0.0.1:3000/ftp
+  ```
+- **预期结果**：禁止列出服务器静态目录，返回 `403 Forbidden` 或 `404 Not Found`。
+- **实际结果**：返回 `200 OK`，直接暴露目录索引列表及 `acquisitions.md` 等公司并购机密文档。
+- **根因与修复建议**：Express 静态中间件开启了 `serve-index` 目录列表且未加鉴权。修复：关闭目录浏览，仅通过鉴权下载接口白名单分发公开文件。
+
+---
+
+### BUG-007：订单号水平越权（Order IDOR）——跨用户窃取订单消费明细
+- **严重等级**：P0（致命 · 交易隐私泄露）
+- **复现步骤**：顾客 B 下单拿到 `order_id_b`，顾客 A 持自己 Token（甚至匿名）请求：
+  ```bash
+  curl -H "Authorization: Bearer <TOKEN_A>" http://127.0.0.1:3000/rest/track-order/<ORDER_ID_B>
+  ```
+- **预期结果**：返回 `401` 或 `403`，仅允许订单归属人或管理员查询。
+- **实际结果**：返回 `200 OK`，泄露他人订单金额（`totalPrice`）、购买商品明细与用户邮箱。
+- **根因与修复建议**：`/rest/track-order/:id` 未绑定当前会话用户归属校验。修复：服务端校验订单所属 `UserId === req.user.id`，否则返回 `403`。
+
+---
+
+### BUG-008：前端搜索栏 DOM XSS 跨站脚本注入漏洞
+- **严重等级**：P0（致命 · 账号劫持风险）
+- **复现步骤**：访问 `http://127.0.0.1:3000/#/search?q=%3Ciframe%20src%3D%22javascript%3Aalert(%60xss%60)%22%3E`（已由 Playwright `page.on("dialog")` 自动化复现并捕获弹窗 `xss`）。
+- **预期结果**：搜索关键词以纯文本转义渲染，浏览器不执行任何注入脚本（`alerts == []`）。
+- **实际结果**：浏览器直接执行了注入的 `javascript:alert(...)` 弹出警告框，攻击者可借此窃取 `localStorage` 中的用户 JWT Token。
+- **根因与修复建议**：前端使用 `bypassSecurityTrustHtml` 绕过了 Angular 默认的 XSS 消毒机制。修复：移除 `bypassSecurityTrustHtml`，统一使用模板插值纯文本绑定，并配合 `HttpOnly` Cookie 存放登录态与严格 CSP 策略。

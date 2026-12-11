@@ -81,6 +81,37 @@ jobs:
           tar -xzf /tmp/allure.tgz -C /opt
           /opt/allure-${ALLURE_VER}/bin/allure generate allure-results --clean -o allure-report
 
+      - name: Publish Markdown Test Summary to Actions UI
+        if: always()
+        run: |
+          python - <<'EOF'
+          import json, os
+          from pathlib import Path
+
+          summary_file = Path("allure-report/widgets/summary.json")
+          step_summary = os.getenv("GITHUB_STEP_SUMMARY")
+          if not summary_file.exists() or not step_summary:
+              raise SystemExit(0)
+
+          data = json.loads(summary_file.read_text(encoding="utf-8"))
+          stat = data.get("statistic", {})
+          dur_sec = data.get("time", {}).get("duration", 0) / 1000.0
+          total = stat.get("total", 0)
+          passed = stat.get("passed", 0)
+          skipped = stat.get("skipped", 0)
+          failed = stat.get("failed", 0) + stat.get("broken", 0)
+
+          md = f"""## 🚀 juice-shop-qa CI 自动化测试战报
+
+          | 总用例数 | ✅ 通过 | ⚠️ 已知安全缺陷 (XFAIL) | ❌ 失败/异常 | ⏱️ 总耗时 |
+          | :---: | :---: | :---: | :---: | :---: |
+          | **{total}** | **{passed}** | **{skipped}** | **{failed}** | **{dur_sec:.2f}s** |
+
+          📊 **在线 Allure 报告**：https://yangdayi-qa.github.io/juice-shop-qa/
+          """
+          Path(step_summary).write_text("\n".join(line.lstrip() for line in md.splitlines()), encoding="utf-8")
+          EOF
+
       - name: Upload Allure report artifact for GitHub Pages
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

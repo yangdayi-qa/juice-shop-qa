@@ -1,0 +1,40 @@
+# 声明式 YAML 电商业务链路编排（演示上下游接口自动提取与 ${var} 传参）
+- name: "1. 搜索商品并自动提取第 1 个商品 ID"
+  method: GET
+  path: "/rest/products/search"
+  params:
+    q: "Apple Juice"
+  expected_status: 200
+  extract:
+    product_id: "data.0.id"
+    product_name: "data.0.name"
+
+- name: "2. 引用上游 ${product_id} 和 ${bid} 加入购物车，并提取明细 item_id"
+  method: POST
+  path: "/api/BasketItems/"
+  json:
+    ProductId: "${product_id}"
+    BasketId: "${bid}"
+    quantity: 1
+  expected_status: 200
+  extract:
+    item_id: "data.id"
+
+- name: "3. 引用上游 ${item_id} 修改购物车数量为 4"
+  method: PUT
+  path: "/api/BasketItems/${item_id}"
+  json:
+    quantity: 4
+  expected_status: 200
+
+- name: "4. 查购物车确认数量为 4"
+  method: GET
+  path: "/rest/basket/${bid}"
+  expected_status: 200
+  assert_path: "data.Products.0.BasketItem.quantity"
+  assert_equals: 4
+
+- name: "5. 清理刚加购的 ${item_id}，还原空购物车"
+  method: DELETE
+  path: "/api/BasketItems/${item_id}"
+  expected_status: 200

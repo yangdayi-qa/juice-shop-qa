@@ -1,0 +1,21 @@
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/rest/admin/application-version').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  qa-runner:
+    build: .
+    depends_on:
+      juice-shop:
+        condition: service_healthy
+    environment:
+      BASE_URL: "http://juice-shop:3000"
+    volumes:
+      - ./allure-results:/app/allure-results
+      - ./logs:/app/logs

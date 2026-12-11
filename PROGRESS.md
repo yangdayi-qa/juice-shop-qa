@@ -22,6 +22,10 @@
 | **Checkpoint 10** | 【三期·A】电商下单支付完整闭环 + `Decimal` 精准算账 + 余额/优惠券边界 | `testcases/test_checkout_flow.py` | ✅ 已通关 |
 | **Checkpoint 11** | 【三期·C】点亮公网 Allure 历史趋势图/环境/分类 + `xdist` 并发 + `ruff` 门禁 | `conftest.py` / `ci.yml` | ✅ 已通关 |
 | **Checkpoint 12** | 【三期·B】Playwright POM 架构 + API/UI 混合提速 + 失败自动截图 + 云端无头 UI | `pages/` / `testcases/test_ui_shop.py` | ✅ 已通关 |
+| **Checkpoint 13** | 【四期·1】`apis/` 业务接口对象层 + YAML 链式 `${var}` 变量提取/替换引擎 | `apis/` / `utils/var_engine.py` | ✅ 已通关 |
+| **Checkpoint 14** | 【四期·2】打穿 OWASP Top 10（`/ftp` 泄露 + 订单 IDOR + Playwright XSS 抓 8 漏洞） | `testcases/test_security.py` / `docs/bug_reports.md` | ✅ 已通关 |
+| **Checkpoint 15** | 【四期·3】Locust 电商混合场景压测 + SLA 断言 + Node.js 瓶颈分析报告 | `perf/locustfile.py` / `docs/perf_report.md` | ✅ 已通关 |
+| **Checkpoint 16** | 【四期·4】Docker 一键容器化跑测 + GitHub Actions Markdown 战报 + 飞书告警器 | `Dockerfile` / `utils/notifier.py` / `ci.yml` | ✅ 已通关 |
 
 ---
 
@@ -37,3 +41,7 @@
 - **Checkpoint 10（2026-12-11 · 三期路线 A 通关！）**：手写 `testcases/test_checkout_flow.py`（`3 passed in 0.35s`），打通银行卡完整下单结算 + `Decimal(str(...))` 金融级精准算账（`1.99*2 + 0.99 = 4.97`）+ 下单后购物车自动清空校验，并覆盖零余额钱包拦截与伪造优惠券 `404` 拦截边界。
 - **Checkpoint 11（2026-12-11 · 三期路线 C 通关！）**：手写 `utils/allure_helper.py` 与 `conftest.py` `pytest_sessionfinish` 主控防并发撞车钩子，生成 `environment.properties` / `categories.json` / `executor.json`；升级 `ci.yml` 集成 `ruff check .` 静态代码门禁（首次即抓出 30 处误导入与风格问题并一键清理）、`pytest -n auto` 并发执行（`10 passed, 5 xfailed in 0.95s`）以及拉取 GitHub Pages `history/*.json` 点亮公网 **TREND 趋势曲线**！
 - **Checkpoint 12（2026-12-11 · 12 关全线大满贯🏆！）**：零提示独立手写 Playwright POM（`pages/shop_page.py`）与 API/UI 混合用例（`testcases/test_ui_shop.py`），实现 Token+Cookie 注入秒跳登录与弹窗、UI 加购→后端 API 双断言、`page.route()` Mock 500 容错验证与 `pytest_runtest_makereport` 失败自动截图；全仓 **`ruff check .` 一次零报错** + 4 进程并发 **`12 passed, 5 xfailed in 2.49s`**（15 API + 2 UI）！
+- **Checkpoint 13（2026-12-11 · 四期第 1 关一次过！）**：零提示独立手写 `apis/shop_api.py`（业务接口对象层收口 URL）和 `utils/var_engine.py`（点号路径 JSON 提取器 + 递归 `${var}` 模板渲染引擎），驱动 5 步 `data/shop_pipeline.yaml` 声明式链路一次全绿（`2 passed in 0.29s`，`ruff` 零报错）。
+- **Checkpoint 14（2026-12-11 · 四期第 2 关一次过！）**：零提示独立手写 3 条 OWASP Top 10 高危漏洞用例（`BUG-006` `/ftp` 敏感目录暴露、`BUG-007` 订单号水平越权、`BUG-008` Playwright `page.on("dialog")` 自动捕获 DOM XSS 弹窗），安全专项达 **`1 passed, 8 xfailed in 2.32s`**，全部 8 个缺陷单已同步归档至 `docs/bug_reports.md`。
+- **Checkpoint 15（2026-12-11 · 四期第 3 关通关！）**：手写 `perf/locustfile.py`（70% 读 / 20% 查 / 10% 写清理 + `@events.quitting` 自动 SLA 性能门禁），30 并发 20s 实测 **`1,266 reqs / 0.00% 失败 / 63.46 RPS / P95 76ms`**，SLA 门禁一次通过（exit code 0），精准定界 SQLite 写锁导致的 `POST /api/BasketItems` P50 16ms → P95 120ms 长尾抖动，输出专业报告 `docs/perf_report.md`。
+- **Checkpoint 16（2026-12-11 · 16 关全线大满贯🏆！）**：零提示手写 `utils/notifier.py` 飞书告警模块（配套 `unittest.mock.patch` 离线单测）、落地 `Dockerfile` + `docker-compose.yml`（带 `healthcheck` 容器化一键跑测）以及 GitHub Actions `$GITHUB_STEP_SUMMARY` Markdown 战报；全仓 **`ruff check .` 零报错** + 4 进程并发跑满全部 **24 条全栈用例（`16 passed, 8 xfailed in 4.46s`）**！
